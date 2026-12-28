@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, act, pending, viewFor, living, INTRUDERS, RULES, MIN, MAX } from '../src/engine.js';
-import { decide } from '../src/bots.js';
+import { createGame, act, pending, viewFor, living, INTRUDERS, RULES, MIN, MAX } from '../docs/engine.js';
+import { decide } from '../docs/bots.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
 const byRole = (g, role) => g.order.filter((id) => g.players[id].role === role);

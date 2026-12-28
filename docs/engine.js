@@ -1,6 +1,4 @@
-// Pravidla hry. Čistá logika bez sítě: stav se mění jen přes exportované funkce.
-import { randomInt } from 'node:crypto';
-
+// Pravidla hry. Čistá logika bez sítě i bez stránky: stav se mění jen přes exportované funkce.
 export const MIN = 5;
 export const MAX = 10;
 export const RULES = {
@@ -19,7 +17,14 @@ export const BAG_LAWS = { 5: 14, 6: 12, 7: 14, 8: 13, 9: 14, 10: 13 };
 
 export class RuleError extends Error {}
 const need = (ok, msg) => { if (!ok) throw new RuleError(msg); };
-const defaultRng = (n) => randomInt(n);
+
+// Rovnoměrné náhodné číslo 0 až n-1 z kryptografického zdroje.
+export function randomInt(n) {
+  const limit = Math.floor(2 ** 32 / n) * n;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  return buf[0] % n;
+}
 
 export function shuffle(arr, rng) {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -29,7 +34,7 @@ export function shuffle(arr, rng) {
   return arr;
 }
 
-export function createGame(people, rng = defaultRng) {
+export function createGame(people, rng = randomInt) {
   const n = people.length;
   need(n >= MIN && n <= MAX, `Hra je pro ${MIN} až ${MAX} hráčů.`);
   const roles = shuffle(
@@ -48,6 +53,9 @@ export function createGame(people, rng = defaultRng) {
   });
   return g;
 }
+
+// Uložená hra je čistý JSON, generátor náhody se doplní znovu.
+export const revive = (saved) => ({ ...saved, rng: randomInt });
 
 export const teamOf = (role) => (role === 'demokrat' ? 'demokrat' : 'fasista');
 export const living = (g) => g.order.filter((id) => g.players[id].alive);
@@ -206,7 +214,7 @@ export function act(g, pid, type, payload = {}) {
   actions[type](g, pid, payload);
 }
 
-// Co smí vidět konkrétní hráč. Nic jiného server neposílá, ani botům.
+// Co smí vidět konkrétní hráč. Nic jiného se neposílá, ani botům.
 export function viewFor(g, pid) {
   const me = g.players[pid];
   const over = g.phase === 'over';

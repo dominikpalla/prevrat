@@ -1,56 +1,47 @@
 # Převrat
 
-Online společenská hra se skrytými rolemi pro 5 až 10 hráčů. Hraje se v prohlížeči, bez registrace.
+Online společenská hra se skrytými rolemi pro 5 až 10 hráčů. Hraje se v prohlížeči, bez registrace a bez vlastního serveru.
 
-![Rozehraná hra](docs/hra.png)
+![Rozehraná hra](img/hra.png)
 
 Píše se rok 1933. Demokraté chtějí prosadit 7 zákonů nebo vyloučit skrytého Diktátora. Fašisté chtějí prosadit 7 dekretů. Úplná pravidla jsou ve hře pod tlačítkem Pravidla.
 
-## Spuštění
+## Zapnutí na GitHub Pages
 
-Potřebuješ Node.js 20 nebo novější.
+1. V repozitáři otevři Settings, Pages.
+2. U Source nech Deploy from a branch.
+3. Zvol větev `main`, složku `/docs` a ulož.
 
-```bash
-npm ci
-npm start
-```
+Za chvíli hra poběží na `https://<uživatel>.github.io/<repozitář>/`. V bezplatném tarifu GitHubu musí být repozitář veřejný.
 
-Hra poběží na <http://localhost:3000>. Jiný port nastavíš proměnnou `PORT`.
+## Jak to funguje bez serveru
 
-Přes Docker:
+Hra běží v prohlížeči zakladatele. Ostatní se k němu připojí přímo přes WebRTC. Prohlížeče se navzájem najdou přes veřejnou službu [PeerJS](https://peerjs.com), ta herní zprávy nečte. Když přímé spojení nejde, šifrovaná data přepošle její relay server.
 
-```bash
-docker build -t prevrat .
-docker run -p 3000:3000 prevrat
-```
+- **Hráč zhasne mobil nebo odejde z prohlížeče:** místo mu zůstane a po návratu se sám připojí. Zakladatel ho může mezitím nahradit botem.
+- **Zakladatel zhasne mobil:** hra se všem pozastaví a po jeho návratu pokračuje. Stav se ukládá do prohlížeče, takže přežije i znovunačtení stránky, nejdéle 12 hodin.
+- **Zakladatel klepne na Odejít:** sněmovna skončí všem.
 
-## Nasazení na internet
+Omezení:
 
-GitHub Pages nestačí, hra potřebuje běžící server s WebSockety. Repozitář obsahuje `render.yaml` pro [Render](https://render.com): zvol New, Blueprint a vyber tento repozitář. Poslouží i každý jiný hosting pro Node.js nebo Docker.
-
-Rozehrané hry drží server v paměti. Restart je smaže. Spouštěj jen jednu instanci.
-
-## Jak se hraje
-
-1. Zakladatel založí sněmovnu a pošle odkaz ostatním.
-2. Chybějící hráče doplní boti.
-3. Kdo vypadne, vrátí se stejným prohlížečem na své místo. Zakladatel ho může nahradit botem.
-
-Každý hráč potřebuje vlastní prohlížeč nebo zařízení. Dvě záložky jednoho prohlížeče patří jednomu hráči.
+- Dokud je zakladatel pryč, ostatní čekají. Nejlíp zakládá ten, kdo sedí u počítače.
+- Zakladatel má v prohlížeči celý stav hry. Přes vývojářské nástroje by si mohl přečíst cizí role. Ostatní to nemůžou, dostávají jen to, co smí vědět.
+- Zakladatel a hráči si při přímém spojení navzájem prozradí IP adresu.
+- Dvě záložky jednoho prohlížeče patří jednomu hráči.
 
 ## Kód
 
 | Soubor | Obsah |
 | --- | --- |
-| `src/engine.js` | pravidla hry bez sítě |
-| `src/bots.js` | boti, vidí jen to, co by viděl člověk |
-| `src/server.js` | HTTP, WebSockety, místnosti |
-| `public/` | klient bez frameworku a bez sestavování |
+| `docs/engine.js` | pravidla hry |
+| `docs/bots.js` | boti, vidí jen to, co by viděl člověk |
+| `docs/hub.js` | sněmovna: lobby, místa hráčů, chat, ukládání |
+| `docs/net.js` | WebRTC spojení a obnova po výpadku |
+| `docs/app.js`, `docs/art.js`, `docs/style.css` | rozhraní |
+| `docs/vendor/` | knihovna PeerJS 1.5.5 (MIT) |
 | `scripts/balance.js` | simulace vyváženosti |
 
-`npm test` spustí testy. `npm run balance` odehraje 2000 her botů pro každý počet hráčů.
-
-Server posílá každému jen to, co smí vědět. Cizí roli ani návrhy nejde vyčíst z prohlížeče.
+Nic se nesestavuje ani neinstaluje. Místně hru spustíš přes `python3 -m http.server -d docs` a otevřeš <http://localhost:8000>. Testy spustí `npm test` (Node.js 20 nebo novější), simulaci `npm run balance`.
 
 ## Licence
 

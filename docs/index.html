@@ -2,23 +2,26 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' data:; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17191c">
 <title>Převrat</title>
 <meta name="description" content="Společenská hra se skrytými rolemi pro 5 až 10 hráčů.">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css">
-<script type="module" src="/app.js"></script>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<script src="./vendor/peerjs.min.js" defer></script>
+<script type="module" src="./app.js"></script>
 </head>
 <body>
 <header>
-  <h1><img src="/icon.svg" alt="" width="34" height="34">Převrat</h1>
+  <h1><img src="./icon.svg" alt="" width="34" height="34">Převrat</h1>
   <div class="head-actions">
     <button id="rules-btn" class="quiet" type="button">Pravidla</button>
     <button id="leave-btn" class="quiet" type="button" hidden>Odejít</button>
   </div>
 </header>
-<p id="net" role="status" hidden>Spojení vypadlo, připojuji znovu…</p>
+<p id="net" role="status" hidden></p>
 <div id="layout">
   <main id="app"></main>
   <aside id="chat" hidden>

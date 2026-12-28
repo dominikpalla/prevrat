@@ -1,4 +1,5 @@
 import { face, paper } from './art.js';
+import { hostRoom, joinRoom, CODE_LENGTH } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const app = $('app');
@@ -6,15 +7,25 @@ const ROLE = { demokrat: 'Demokrat', fasista: 'Fašista', diktator: 'Diktátor' 
 const LOAD = { zakon: 'zákon', dekret: 'dekret' };
 const EVENT = { check: 'prověrka', expel: 'vyloučení' };
 
-let ws, state = null, session = load(), retry = 0;
+const KEEP = 12 * 3600e3; // po dvanácti hodinách se stará hra neobnovuje
+
+let link = null, state = null, session = load('prevrat');
 let picked = [], pickKey = '', showRole = false;
 
-function load() { try { return JSON.parse(localStorage.getItem('prevrat')); } catch { return null; } }
-function save(s) {
-  session = s;
-  if (s) localStorage.setItem('prevrat', JSON.stringify(s)); else localStorage.removeItem('prevrat');
+function load(key) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key));
+    return v && Date.now() - v.at < KEEP ? v : null;
+  } catch { return null; }
 }
-const inviteCode = () => location.hash.slice(1).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+function store(key, value) {
+  try {
+    if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key);
+  } catch { /* soukromé okno bez úložiště: hra běží, jen nepřežije zavření */ }
+}
+function save(s) { session = s; store('prevrat', s); }
+const cleanCode = (raw) => raw.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE_LENGTH);
+const inviteCode = () => cleanCode(location.hash.slice(1));
 
 // Texty hráčů jdou do stránky vždy jako text, nikdy jako HTML.
 function h(tag, props = {}, ...kids) {
@@ -29,7 +40,7 @@ function h(tag, props = {}, ...kids) {
 }
 
 function send(msg) {
-  if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); else toast('Teď nejsi ve spojení.');
+  if (!link || link.send(msg) === false) toast('Teď nejsi ve spojení. Hra se sama obnoví.');
 }
 const play = (type, payload) => send({ t: 'act', type, payload });
 
@@ -41,40 +52,98 @@ function toast(text) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500);
 }
 
-function connect() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
-  ws.onopen = () => {
-    retry = 0;
-    $('net').hidden = true;
-    const invited = inviteCode();
-    if (session && (!invited || invited === session.code)) send({ t: 'join', code: session.code, token: session.token });
-    else render();
-  };
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.t === 'state') { state = m; render(); }
-    else if (m.t === 'joined') { save({ code: m.code, token: m.token }); history.replaceState(null, '', `#${m.code}`); }
-    else if (m.t === 'gone') { home(); toast('V téhle sněmovně už nejsi.'); }
-    else if (m.t === 'replaced') { ws.onclose = null; $('net').textContent = 'Hra běží v jiné záložce.'; $('net').hidden = false; }
-    else if (m.t === 'error') toast(m.text);
-  };
-  ws.onclose = () => {
-    $('net').hidden = false;
-    setTimeout(connect, Math.min(8000, 500 * 2 ** retry++));
-  };
+function status(text) {
+  $('net').textContent = text ?? '';
+  $('net').hidden = !text;
 }
 
-function home() {
-  save(null);
-  state = null;
-  history.replaceState(null, '', location.pathname);
+function onMessage(m) {
+  if (m.t === 'state') {
+    state = m;
+    if (session) save({ ...session, at: Date.now() });
+    keepAwake();
+    render();
+  } else if (m.t === 'joined') {
+    save({ code: m.code, token: m.token, host: session?.host ?? false, at: Date.now() });
+    history.replaceState(null, '', `#${m.code}`);
+  } else if (m.t === 'gone') quit('V téhle sněmovně už nejsi.');
+  else if (m.t === 'closed') quit('Zakladatel sněmovnu rozpustil.');
+  else if (m.t === 'replaced') { link.close(); link = null; status('Hra běží v jiné záložce.'); }
+  else if (m.t === 'error') {
+    toast(m.text);
+    if (!state) quit(); // přihláška neprošla, třeba kvůli jménu
+  }
+}
+
+// Jeden prohlížeč smí hostit sněmovnu jen v jedné záložce.
+let unlock = () => {};
+function takeLock() {
+  if (!navigator.locks) return Promise.resolve(true);
+  return new Promise((done) => {
+    navigator.locks.request('prevrat-host', { ifAvailable: true }, (lock) => {
+      done(!!lock);
+      return lock && new Promise((release) => { unlock = release; });
+    });
+  });
+}
+
+async function host(name) {
+  const saved = name ? null : load('prevrat-host');
+  if (!name && !saved) return quit('Uložená hra už není k dispozici.');
+  if (!(await takeLock())) return status('Tvoje sněmovna běží v jiné záložce.');
+  const token = saved ? session.token : undefined;
+  if (!saved) save({ host: true, at: Date.now() });
+  link = hostRoom({ saved, onMessage, onStatus: status, onSave: (room) => store('prevrat-host', room) });
+  link.send({ t: 'join', name, token });
+}
+
+function join(code, name) {
+  if (!saveable(code, name)) return;
+  link?.close();
+  link = joinRoom({
+    code, onMessage, onStatus: status,
+    hello: () => (session?.token ? { t: 'join', token: session.token } : { t: 'join', name }),
+    onMissing: () => quit('Sněmovna s tímhle kódem neběží.'),
+  });
   render();
 }
+function saveable(code, name) {
+  if (session?.token) return true;
+  if (!name?.trim()) toast('Napiš svoje jméno.');
+  else if (code.length !== CODE_LENGTH) toast(`Kód má ${CODE_LENGTH} písmen.`);
+  else return true;
+  return false;
+}
+
+function quit(text) {
+  link?.close();
+  if (session?.host) store('prevrat-host', null);
+  unlock();
+  link = state = null;
+  save(null);
+  status(null);
+  history.replaceState(null, '', location.pathname);
+  render();
+  if (text) toast(text);
+}
+
+// Během hry nenechá displej zhasnout, pokud to prohlížeč umí.
+let awake = null;
+async function keepAwake() {
+  if (!state || awake || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+  awake = true;
+  try {
+    awake = await navigator.wakeLock.request('screen');
+    awake.addEventListener('release', () => { awake = null; });
+  } catch { awake = null; }
+}
+document.addEventListener('visibilitychange', keepAwake);
 
 function render() {
   const focus = document.activeElement?.dataset?.key;
-  $('leave-btn').hidden = $('chat').hidden = !state;
-  app.replaceChildren(...(state ? (state.game ? gameView() : lobbyView()) : homeView()));
+  $('leave-btn').hidden = !link;
+  $('chat').hidden = !state;
+  app.replaceChildren(...(state ? (state.game ? gameView() : lobbyView()) : link ? waitView() : homeView()));
   if (focus) app.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus();
   renderChat();
 }
@@ -86,26 +155,31 @@ function renderChat() {
   log.scrollTop = log.scrollHeight;
 }
 
+function waitView() {
+  return [h('section', { class: 'home' }, h('p', { class: 'lead' }, `Připojuji se ke sněmovně ${link.code}…`))];
+}
+
 function homeView() {
   const name = h('input', { id: 'name', maxlength: 16, autocomplete: 'nickname', placeholder: 'Jak ti máme říkat' });
-  const code = h('input', { id: 'code', maxlength: 4, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'ABCD', class: 'code' });
+  const code = h('input', { id: 'code', maxlength: CODE_LENGTH, autocomplete: 'off', autocapitalize: 'characters', placeholder: 'ABCDE', class: 'code' });
   code.value = inviteCode();
-  const join = (e) => { e.preventDefault(); send({ t: 'join', code: code.value, name: name.value }); };
+  const submit = (e) => { e.preventDefault(); join(cleanCode(code.value), name.value); };
+  const found = () => (name.value.trim() ? host(name.value) : toast('Napiš svoje jméno.'));
   return [h('section', { class: 'home' },
     h('div', { class: 'lineup' }, [0, 1, 2, 3, 4].map((i) => face(i))),
     h('p', { class: 'lead' }, 'Republika má ještě pár dní. Jeden z vás je Diktátor.'),
-    h('form', { onsubmit: join },
+    h('form', { onsubmit: submit },
       h('label', { for: 'name' }, 'Jméno'), name,
       h('label', { for: 'code' }, 'Kód sněmovny'), code,
       h('button', { class: 'primary' }, 'Vstoupit do sněmovny')),
     h('p', { class: 'or' }, 'nebo'),
-    h('button', { onclick: () => send({ t: 'create', name: name.value }) }, 'Založit novou sněmovnu'))];
+    h('button', { onclick: found }, 'Založit novou sněmovnu'))];
 }
 
 function lobbyView() {
   const { seats, you, host, min, max, code } = state;
   const boss = you === host;
-  const link = `${location.origin}/#${code}`;
+  const link = `${location.origin}${location.pathname}#${code}`;
   const copy = () => (navigator.clipboard?.writeText(link) ?? Promise.reject())
     .then(() => toast('Odkaz je ve schránce.'), () => toast(link));
   const missing = min - seats.length;
@@ -122,7 +196,8 @@ function lobbyView() {
         h('button', { disabled: seats.length >= max, 'data-key': 'bot', onclick: () => send({ t: 'addBot' }) }, 'Přidat bota'),
         h('button', { class: 'primary', disabled: missing > 0, 'data-key': 'start', onclick: () => send({ t: 'start' }) },
           missing > 0 ? `Začít (chybí ${missing})` : 'Začít hru'))
-      : h('p', { class: 'muted' }, 'Hru spustí zakladatel.'))];
+      : h('p', { class: 'muted' }, 'Hru spustí zakladatel.'),
+    boss ? h('p', { class: 'muted small' }, 'Hra běží v tvém prohlížeči. Když ho dáš do pozadí, ostatním se pozastaví, dokud se nevrátíš.') : null)];
 }
 
 const seat = (id) => state.seats.find((s) => s.id === id);
@@ -282,9 +357,13 @@ function logLine(e) {
 $('rules-btn').onclick = () => $('rules').showModal();
 $('leave-btn').onclick = () => {
   const running = state?.game && state.game.phase !== 'over';
-  if (running && !confirm('Opravdu odejít? Tvoje místo převezme bot.')) return;
-  send({ t: 'leave' });
-  home();
+  if (session?.host) {
+    if (!confirm('Opravdu odejít? Sněmovna skončí všem.')) return;
+  } else {
+    if (running && !confirm('Opravdu odejít? Tvoje místo převezme bot.')) return;
+    if (state) link.send({ t: 'leave' });
+  }
+  quit();
 };
 $('chat-form').onsubmit = (e) => {
   e.preventDefault();
@@ -292,4 +371,9 @@ $('chat-form').onsubmit = (e) => {
   if (input.value.trim()) send({ t: 'chat', text: input.value });
   input.value = '';
 };
-connect();
+window.addEventListener('hashchange', () => { if (!link) render(); });
+
+const invited = inviteCode();
+if (session?.host && (!invited || invited === session.code)) host();
+else if (session?.token && !session.host && (!invited || invited === session.code)) join(session.code);
+render();

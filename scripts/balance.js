@@ -1,6 +1,6 @@
 // Odehraje hry samých botů a vypíše, jak často vyhrává která strana.
-import { createGame, act, pending, viewFor, MIN, MAX } from '../src/engine.js';
-import { decide } from '../src/bots.js';
+import { createGame, act, pending, viewFor, MIN, MAX } from '../docs/engine.js';
+import { decide } from '../docs/bots.js';
 
 const games = Number(process.argv[2]) || 2000;
 for (let n = MIN; n <= MAX; n++) {

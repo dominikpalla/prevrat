@@ -1,15 +1,13 @@
 {
   "name": "prevrat",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
   "description": "Převrat: online společenská hra se skrytými rolemi pro 5 až 10 hráčů",
   "type": "module",
-  "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
     "test": "node --test",
     "balance": "node scripts/balance.js"
   },
   "engines": { "node": ">=20" },
-  "license": "MIT",
-  "dependencies": { "ws": "^8.18.0" }
+  "license": "MIT"
 }
