@@ -61,3 +61,37 @@ export function paper(kind, full) {
   }
   return s;
 }
+
+// Znak role: váhy, megafon, maska.
+export function emblem(role) {
+  const ring = svg('circle', { cx: 40, cy: 40, r: 38, fill: role === 'demokrat' ? '#fff' : '#f2c500' });
+  const green = '#0c6b49';
+  const shape = {
+    demokrat: () => [path('M38 16h4v42h-4z', green), path('M28 58h24v5H28z', green), path('M16 22h48v4H16z', green), path('M10 42h20a10 10 0 0 1-20 0zM50 42h20a10 10 0 0 1-20 0z', green),
+      svg('path', { d: 'M20 25l-9 17M20 25l9 17M60 25l-9 17M60 25l9 17', stroke: green, 'stroke-width': 2, fill: 'none' })],
+    fasista: () => [path('M16 33h14l26-15v44L30 47H16z'), path('M22 48h9l4 15h-9z'), svg('path', { d: 'M62 32l8-4M63 40h9M62 48l8 4', stroke: INK, 'stroke-width': 4, 'stroke-linecap': 'round' })],
+    diktator: () => [path('M18 20q22 9 44 0c2 24-5 42-22 46C23 62 16 44 18 20z', '#fbf7f0'), path('M40 24.500q12 0 22-4.500c2 24-5 42-22 46z'),
+      path('M25 34q6-5 11 1-6 4-11-1z'), path('M44 35q5-6 11-1-5 5-11 1z', '#f2c500'), svg('path', { d: 'M30 51q5 4 10 4', stroke: INK, 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' }), svg('path', { d: 'M40 55q6-1 10-7', stroke: '#f2c500', 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round' })],
+  }[role]();
+  return svg('svg', { viewBox: '0 0 80 80', class: 'emblem', 'aria-hidden': 'true' }, ring, ...shape);
+}
+
+// Úvodní kresba: poslanecké lavice, řečniště a jeden poslanec ve stínu.
+export function chamber() {
+  const s = svg('svg', { viewBox: '0 0 420 250', class: 'chamber', 'aria-hidden': 'true' }, svg('rect', { width: 420, height: 250, fill: INK }), path('M210 0L330 250H90z', '#2b3030'));
+  const rows = [[165, 11, 15, '#1c9a6c'], [128, 9, 14, '#dfe4e1'], [92, 6, 13, '#f2c500']];
+  const odd = 7;
+  rows.forEach(([r, n, size, color], row) => {
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * (0.06 + (0.88 * i) / (n - 1));
+      const x = 210 - r * 1.12 * Math.cos(a);
+      const y = 214 - r * Math.sin(a);
+      const dark = row === 0 && i === odd;
+      const fill = dark ? '#000' : color;
+      s.append(path(`M${x - size} ${y + size * 1.7}q0-${size * 1.2} ${size}-${size * 1.2}t${size} ${size * 1.2}z`, fill), svg('circle', { cx: x, cy: y - size * 0.35, r: size * 0.62, fill }));
+      if (dark) s.append(svg('circle', { cx: x - 3.500, cy: y - 6, r: 1.8, fill: '#f2c500' }), svg('circle', { cx: x + 3.500, cy: y - 6, r: 1.8, fill: '#f2c500' }));
+    }
+  });
+  s.append(path('M172 192h76l-9 58h-58z', '#dfe4e1'), path('M164 184h92v10h-92z', '#fff'), path('M208 160h4v24h-4z', '#8b9490'), svg('circle', { cx: 210, cy: 158, r: 6, fill: '#8b9490' }));
+  return s;
+}

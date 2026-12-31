@@ -1,14 +1,20 @@
-import { face, paper } from './art.js';
+import { face, paper, emblem, chamber } from './art.js';
 import { hostRoom, joinRoom, CODE_LENGTH } from './net.js';
 
 const $ = (id) => document.getElementById(id);
 const app = $('app');
-const ROLE = { demokrat: 'Demokrat', fasista: 'Fašista', diktator: 'Diktátor' };
+// Každý režim má svoje slova.
+const WORDS = {
+  vybor: { demokrat: 'Demokrat', team: 'Demokraté', chair: 'předsedající', partner: 'zpravodaj' },
+  vlada: { demokrat: 'Liberál', team: 'Liberálové', chair: 'prezident', partner: 'kancléř' },
+};
+const words = () => WORDS[state?.game?.mode ?? 'vybor'];
+const roleName = (role) => ({ demokrat: words().demokrat, fasista: 'Fašista', diktator: 'Diktátor' })[role];
 const LOAD = { zakon: 'zákon', dekret: 'dekret' };
 const EVENT = { check: 'prověrka', expel: 'vyloučení', censor: 'umlčení' };
 const MODE = {
   vybor: ['Výbor', 'Dva zpravodajové předloží každý jeden návrh. Nikdo neví, čí byl který.'],
-  vlada: ['Vláda', 'Předsedající a ministr spolu projednají čtyři návrhy. Od 3. dekretu vyhrává Diktátor, když se stane ministrem.'],
+  vlada: ['Vláda', 'Prezident a kancléř spolu projednají čtyři návrhy. Od 3. dekretu vyhrává Diktátor, když se stane kancléřem.'],
 };
 
 const KEEP = 12 * 3600e3; // po dvanácti hodinách se stará hra neobnovuje
@@ -170,14 +176,26 @@ function homeView() {
   const submit = (e) => { e.preventDefault(); join(cleanCode(code.value), name.value); };
   const found = () => (name.value.trim() ? host(name.value) : toast('Napiš svoje jméno.'));
   return [h('section', { class: 'home' },
-    h('div', { class: 'lineup' }, [0, 1, 2, 3, 4].map((i) => face(i))),
+    chamber(),
     h('p', { class: 'lead' }, 'Republika má ještě pár dní. Jeden z vás je Diktátor.'),
     h('form', { onsubmit: submit },
       h('label', { for: 'name' }, 'Jméno'), name,
       h('label', { for: 'code' }, 'Kód sněmovny'), code,
       h('button', { class: 'primary' }, 'Vstoupit do sněmovny')),
     h('p', { class: 'or' }, 'nebo'),
-    h('button', { onclick: found }, 'Založit novou sněmovnu'))];
+    h('button', { onclick: found }, 'Založit novou sněmovnu'), installHint())];
+}
+
+// Instalace na plochu: Android a počítač nabídnou tlačítko, iPhone jen návod.
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!state) render(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; if (!state) render(); });
+function installHint() {
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return null;
+  if (installPrompt) {
+    return h('button', { class: 'quiet', 'data-key': 'install', onclick: () => { installPrompt.prompt(); installPrompt = null; render(); } }, 'Nainstalovat jako aplikaci');
+  }
+  return /iPhone|iPad/.test(navigator.userAgent) ? h('p', { class: 'muted small' }, 'Na plochu hru přidáš v Safari přes Sdílet a Přidat na plochu.') : null;
 }
 
 function lobbyView() {
@@ -216,6 +234,7 @@ function gameView() {
   const key = `${g.phase}:${g.history.length}`;
   if (key !== pickKey) { pickKey = key; picked = []; }
   if (g.phase === 'over') showRole = false;
+  noteProgress(g);
   return [
     h('section', { class: 'board' },
       track('Zákony', 'zakon', g.laws, g.rules.lawGoal, {}),
@@ -229,10 +248,23 @@ function gameView() {
   ].filter(Boolean);
 }
 
+// Animuje se jen listina, která od minula přibyla.
+let seen = {};
+let freshUntil = 0;
+function noteProgress(g) {
+  const now = { zakon: g.laws, dekret: g.decrees };
+  if (Date.now() < freshUntil) return;
+  seen = { ...current };
+  if (now.zakon < (current.zakon ?? 0) || now.dekret < (current.dekret ?? 0) || current.zakon === undefined) seen = now;
+  if (now.zakon !== seen.zakon || now.dekret !== seen.dekret) freshUntil = Date.now() + 900;
+  current = now;
+}
+let current = {};
+
 function track(label, kind, have, goal, events) {
   return h('div', { class: 'track' },
     h('h2', {}, label, ' ', h('span', {}, `${Math.min(have, goal)} / ${goal}`)),
-    h('ol', {}, Array.from({ length: goal }, (_, i) => h('li', {}, paper(kind, i < have), h('small', {}, EVENT[events[i + 1]] || '')))));
+    h('ol', {}, Array.from({ length: goal }, (_, i) => h('li', { class: i < have && i >= (seen[kind] ?? have) ? 'fresh' : '' }, paper(kind, i < have), h('small', {}, EVENT[events[i + 1]] || '')))));
 }
 
 function selectable(g, id) {
@@ -255,14 +287,14 @@ function playerCard(g, p) {
   const known = g.me.knows.find((k) => k.id === p.id);
   const verdict = g.me.checked[p.id];
   const tags = [
-    g.chair === p.id && g.phase !== 'over' && ['předsedá', 'chair'],
-    g.pair?.includes(p.id) && g.phase !== 'over' && [g.mode === 'vlada' ? 'ministr' : 'zpravodaj', 'work'],
-    g.mode === 'vlada' && g.phase === 'nominate' && p.alive && lastMinister(g, p.id) && ['minulý ministr', ''],
+    g.chair === p.id && g.phase !== 'over' && [g.mode === 'vlada' ? 'prezident' : 'předsedá', 'chair'],
+    g.pair?.includes(p.id) && g.phase !== 'over' && [words().partner, 'work'],
+    g.mode === 'vlada' && g.phase === 'nominate' && p.alive && lastMinister(g, p.id) && ['minulý kancléř', ''],
     g.censored === p.id && g.phase !== 'over' && ['nehlasuje', ''],
-    p.role && [ROLE[p.role], p.role === 'demokrat' ? 'good' : 'bad'],
-    !p.role && p.team && [`mimo hru: ${ROLE[p.team].toLowerCase()}`, p.team === 'demokrat' ? 'good' : 'bad'],
-    showRole && known && [ROLE[known.role], 'bad'],
-    showRole && verdict && [`prověrka: ${ROLE[verdict].toLowerCase()}`, verdict === 'demokrat' ? 'good' : 'bad'],
+    p.role && [roleName(p.role), p.role === 'demokrat' ? 'good' : 'bad'],
+    !p.role && p.team && [`mimo hru: ${roleName(p.team).toLowerCase()}`, p.team === 'demokrat' ? 'good' : 'bad'],
+    showRole && known && [roleName(known.role), 'bad'],
+    showRole && verdict && [`prověrka: ${roleName(verdict).toLowerCase()}`, verdict === 'demokrat' ? 'good' : 'bad'],
     s.bot && ['bot', ''],
     !s.online && ['odpojení', ''],
   ].filter(Boolean);
@@ -287,8 +319,8 @@ function actionPanel(g) {
   switch (g.phase) {
     case 'nominate': {
       if (gov) {
-        title = mine ? 'Předsedáš. Vyber ministra' : `Předsedá ${chair}`;
-        text = mine ? 'Klepni na hráče, se kterým chceš vládnout.' : 'Vybírá ministra.';
+        title = mine ? 'Jsi prezident. Vyber kancléře' : `Prezident: ${chair}`;
+        text = mine ? 'Klepni na hráče, se kterým chceš vládnout.' : 'Vybírá kancléře.';
         if (coup) text += ' Pozor: jestli je to Diktátor a vláda projde, republika končí.';
         if (mine) controls = [h('button', { class: 'primary', disabled: picked.length !== 1, 'data-key': 'go', onclick: () => play('nominate', { pair: picked }) }, 'Navrhnout vládu')];
         break;
@@ -301,9 +333,9 @@ function actionPanel(g) {
       break;
     }
     case 'vote':
-      title = gov ? `Vláda: předsedá ${chair}, ministr ${names(g.pair)}. Souhlasíš?` : `Výbor: ${names(g.pair)}. Souhlasíš?`;
+      title = gov ? 'Schválíš tuhle vládu?' : `Výbor: ${names(g.pair)}. Souhlasíš?`;
       text = mine ? `${gov ? '' : `Navrhuje ${chair}. `}Hlasy se ukážou, až odhlasují všichni.` : g.censored === state.you ? 'Umlčeli tě, o téhle vládě nehlasuješ.' : `Čeká se na hlasy: ${g.pending.length}.`;
-      if (coup) text += ' Jestli je ministrem Diktátor, schválením vyhraje.';
+      if (coup) text += ' Jestli je kancléřem Diktátor, schválením vyhraje.';
       if (mine) {
         controls = [h('button', { class: 'primary', 'data-key': 'yes', onclick: () => play('vote', { yes: true }) }, 'Pro'),
           h('button', { 'data-key': 'no', onclick: () => play('vote', { yes: false }) }, 'Proti')];
@@ -316,15 +348,15 @@ function actionPanel(g) {
       break;
     case 'sift':
       title = mine ? `Které dva návrhy dostane ${names(g.pair)}?` : `${chair} vybírá návrhy`;
-      text = mine ? 'Vyber dva ze čtyř. Zbylé dva skartuješ a nikdo je neuvidí.' : 'Předsedající pošle ministrovi dva návrhy ze čtyř.';
+      text = mine ? 'Vyber dva ze čtyř. Zbylé dva skartuješ a nikdo je neuvidí.' : 'Prezident pošle kancléři dva návrhy ze čtyř.';
       if (mine) {
         controls = [...g.me.hand.map((t, i) => h('button', { class: `load ${t}${picked.includes(i) ? ' picked' : ''}`, 'aria-pressed': String(picked.includes(i)), 'data-key': `load${i}`, onclick: () => toggle(g, i) }, paper(t, true), LOAD[t])),
-          h('button', { class: 'primary wide', disabled: picked.length !== 2, 'data-key': 'go', onclick: () => play('sift', { keep: picked }) }, 'Poslat ministrovi')];
+          h('button', { class: 'primary wide', disabled: picked.length !== 2, 'data-key': 'go', onclick: () => play('sift', { keep: picked }) }, 'Poslat kancléři')];
       }
       break;
     case 'enact':
       title = mine ? 'Který návrh začne platit?' : `Rozhoduje ${names(g.pair)}`;
-      text = mine ? `Tyhle dva ti předává ${chair}. Jeden začne platit, druhý skartuješ.` : 'Ministr vybírá ze dvou návrhů.';
+      text = mine ? `Tyhle dva ti předává ${chair}. Jeden začne platit, druhý skartuješ.` : 'Kancléř vybírá ze dvou návrhů.';
       if (mine) controls = g.me.hand.map((t, i) => h('button', { class: `load ${t}`, 'data-key': `load${i}`, onclick: () => play('enact', { index: i }) }, paper(t, true), LOAD[t]));
       break;
     case 'censor':
@@ -334,7 +366,7 @@ function actionPanel(g) {
       break;
     case 'check':
       title = mine ? 'Koho prověříš?' : `Prověřuje ${chair}`;
-      text = mine ? 'Výsledek uvidíš jen ty, u své role. Diktátor má falešné papíry a vypadá jako demokrat.' : 'Dekret vyvolal podezření. Předsedající nahlíží do jednoho spisu.';
+      text = mine ? 'Výsledek uvidíš jen ty, u své role. Diktátor má falešné papíry a vypadá jako poctivý poslanec.' : `Dekret vyvolal podezření. ${gov ? 'Prezident' : 'Předsedající'} nahlíží do jednoho spisu.`;
       if (mine) controls = [h('button', { class: 'primary', disabled: !picked.length, 'data-key': 'go', onclick: () => play('check', { target: picked[0] }) }, 'Prověřit')];
       break;
     case 'expel':
@@ -347,32 +379,39 @@ function actionPanel(g) {
       break;
     default:
       title = g.winner === 'demokrat' ? 'Republika přežila' : 'Převrat se podařil';
-      text = { laws: `Demokraté prosadili dost zákonů: ${g.laws}.`, decrees: `Dekrety rozhodly: ${g.decrees}. Vyhráli fašisté.`, coup: `Diktátor se stal ministrem: ${g.pair ? names(g.pair) : ''}. Vyhráli fašisté.`, expelled: 'Demokraté odhalili a vyloučili Diktátora.' }[g.reason];
+      text = { laws: `${words().team} prosadili dost zákonů: ${g.laws}.`, decrees: `Dekrety rozhodly: ${g.decrees}. Vyhráli fašisté.`, coup: `Diktátor se stal kancléřem: ${g.pair ? names(g.pair) : ''}. Vyhráli fašisté.`, expelled: `${words().team} odhalili a vyloučili Diktátora.` }[g.reason];
       controls = state.you === state.host
         ? [h('button', { class: 'primary', onclick: () => send({ t: 'start' }) }, 'Hrát znovu'), h('button', { onclick: () => send({ t: 'lobby' }) }, 'Zpět do lobby')]
         : [h('p', { class: 'muted' }, 'Další hru spustí zakladatel.')];
   }
   if (!g.me.alive && g.phase !== 'over') text += ' Nejsi ve sněmovně, dál jen sleduješ.';
   return h('section', { class: `action${mine ? ' mine' : ''}${g.phase === 'over' ? ` over ${g.winner}` : ''}`, 'aria-live': 'polite' },
-    h('h2', {}, title), h('p', {}, text), controls.length ? h('div', { class: 'row' }, controls) : null);
+    h('h2', {}, title), cabinet(g), h('p', {}, text), controls.length ? h('div', { class: 'row' }, controls) : null);
+}
+
+// Vládní dvojice, o které se právě rozhoduje.
+function cabinet(g) {
+  if (g.mode !== 'vlada' || !g.pair || !['vote', 'sift', 'enact'].includes(g.phase)) return null;
+  const member = (id, label) => h('figure', { class: g.pending.includes(id) && g.phase !== 'vote' ? 'now' : '' }, face(seat(id).look), h('figcaption', {}, h('small', {}, label), h('b', {}, nameOf(id))));
+  return h('div', { class: 'cabinet' }, member(g.chair, 'prezident'), member(g.pair[0], 'kancléř'));
 }
 
 function rolePanel(g) {
   const { me } = g;
   const good = me.role === 'demokrat';
-  const lines = [good ? 'Prosazuj zákony a najdi Diktátora.' : me.role === 'diktator' ? 'Nenech se vyloučit. V prověrce vypadáš jako demokrat.' : 'Prosazuj dekrety a chraň Diktátora.'];
-  if (me.knows.length) lines.push(`S tebou v tom jsou: ${me.knows.map((k) => `${nameOf(k.id)} (${ROLE[k.role].toLowerCase()})`).join(', ')}.`);
+  const lines = [good ? 'Prosazuj zákony a najdi Diktátora.' : me.role === 'diktator' ? 'Nenech se vyloučit. V prověrce vypadáš jako poctivý poslanec.' : 'Prosazuj dekrety a chraň Diktátora.'];
+  if (me.knows.length) lines.push(`S tebou v tom jsou: ${me.knows.map((k) => `${nameOf(k.id)} (${roleName(k.role).toLowerCase()})`).join(', ')}.`);
   else if (me.role === 'diktator') lines.push('Svoje fašisty neznáš, ale oni znají tebe.');
-  for (const [id, t] of Object.entries(me.checked)) lines.push(`${nameOf(id)}: prověrka ukázala, že ${t === 'demokrat' ? 'jde o demokrata nebo Diktátora' : 'jde o fašistu'}.`);
-  if (g.mode === 'vlada' && !good) lines.push(`Od ${g.rules.coupFrom}. dekretu vyhrajete i tím, že se Diktátor stane ministrem.`);
+  for (const [id, t] of Object.entries(me.checked)) lines.push(`${nameOf(id)}: prověrka ukázala, že ${t === 'demokrat' ? `jde o ${words().demokrat.toLowerCase()}a nebo Diktátora` : 'jde o fašistu'}.`);
+  if (g.mode === 'vlada' && !good) lines.push(`Od ${g.rules.coupFrom}. dekretu vyhrajete i tím, že se Diktátor stane kancléřem.`);
   const list = (hand) => hand.map((x) => LOAD[x]).join(', ');
   me.drafts.forEach((t, i) => lines.push(t.passed
-    ? `${i + 1}. úkol, předsedající: na stole ${list(t.hand)}. Posláno: ${list(t.passed)}.`
-    : `${i + 1}. úkol, ${g.mode === 'vlada' ? 'ministr' : 'zpravodaj'}: na výběr ${list(t.hand)}. Předloženo: ${LOAD[t.delivered]}.`));
+    ? `${i + 1}. úkol, ${words().chair}: na stole ${list(t.hand)}. Posláno: ${list(t.passed)}.`
+    : `${i + 1}. úkol, ${words().partner}: na výběr ${list(t.hand)}. Předloženo: ${LOAD[t.delivered]}.`));
   return h('section', { class: 'role' },
     h('button', { 'aria-expanded': String(showRole), 'data-key': 'role', onclick: () => { showRole = !showRole; render(); } },
       showRole ? 'Skrýt moji roli' : 'Ukázat moji roli'),
-    showRole ? h('div', { class: good ? 'good' : 'bad' }, h('h2', {}, ROLE[me.role]), lines.map((l) => h('p', {}, l))) : null);
+    showRole ? h('div', { class: good ? 'good' : 'bad' }, emblem(me.role), h('div', {}, h('h2', {}, roleName(me.role)), lines.map((l) => h('p', {}, l)))) : null);
 }
 
 // Poslední událost je vidět hned pod přehledem, zápis bývá na mobilu daleko.
@@ -389,13 +428,13 @@ function logPanel(g) {
 function logLine(e) {
   const voters = (votes, val) => Object.keys(votes).filter((id) => votes[id] === val).map(nameOf).join(', ') || 'nikdo';
   switch (e.type) {
-    case 'vote': return [h('b', {}, e.passed ? 'Schváleno' : 'Zamítnuto'), `: ${names(e.pair)}. Navrhuje ${nameOf(e.chair)}. Pro: ${voters(e.votes, true)}. Proti: ${voters(e.votes, false)}.${e.muted ? ` Nehlasuje: ${nameOf(e.muted)}.` : ''}${e.cleared ? ` Ministr ${names(e.pair)} není Diktátor.` : ''}`];
-    case 'law': return [h('b', {}, e.token === 'zakon' ? 'Nový zákon' : 'Nový dekret'), `: předsedá ${nameOf(e.chair)}, ministr ${names(e.pair)}.`];
+    case 'vote': return [h('b', {}, e.passed ? 'Schváleno' : 'Zamítnuto'), `: ${state.game.mode === 'vlada' ? `prezident ${nameOf(e.chair)}, kancléř ${names(e.pair)}` : `${names(e.pair)}. Navrhuje ${nameOf(e.chair)}`}. Pro: ${voters(e.votes, true)}. Proti: ${voters(e.votes, false)}.${e.muted ? ` Nehlasuje: ${nameOf(e.muted)}.` : ''}${e.cleared ? ` ${names(e.pair)}: Diktátor to není.` : ''}`];
+    case 'law': return [h('b', {}, e.token === 'zakon' ? 'Nový zákon' : 'Nový dekret'), `: prezident ${nameOf(e.chair)}, kancléř ${names(e.pair)}.`];
     case 'censor': return [h('b', {}, 'Umlčení'), `: ${nameOf(e.chair)} umlčuje: ${nameOf(e.target)}.`];
     case 'report': return [h('b', {}, ['Dva zákony', 'Zákon a dekret', 'Dva dekrety'][e.decrees]), `: ${names(e.pair)}.`];
     case 'riot': return [h('b', {}, 'Nepokoje'), `: bez hlasování platí ${LOAD[e.token]}.`];
     case 'check': return [h('b', {}, 'Prověrka'), `: ${nameOf(e.chair)} prověřuje: ${nameOf(e.target)}.`];
-    default: return [h('b', {}, 'Mimořádná schůze'), `: ${e.out ? `vyloučení: ${nameOf(e.out)} (${ROLE[e.team].toLowerCase()})` : 'všichni zůstávají'}. `,
+    default: return [h('b', {}, 'Mimořádná schůze'), `: ${e.out ? `vyloučení: ${nameOf(e.out)} (${roleName(e.team).toLowerCase()})` : 'všichni zůstávají'}. `,
       Object.entries(e.votes).map(([a, b]) => `${nameOf(a)} → ${b ? nameOf(b) : 'nikdo'}`).join(', '), '.'];
   }
 }
@@ -417,6 +456,7 @@ $('chat-form').onsubmit = (e) => {
   if (input.value.trim()) send({ t: 'chat', text: input.value });
   input.value = '';
 };
+navigator.serviceWorker?.register('./sw.js').catch(() => {});
 window.addEventListener('hashchange', () => { if (!link) render(); });
 
 const invited = inviteCode();

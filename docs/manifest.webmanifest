@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Převrat",
+  "short_name": "Převrat",
+  "description": "Společenská hra se skrytými rolemi pro 5 až 10 hráčů.",
+  "lang": "cs",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#dfe4e1",
+  "theme_color": "#17191c",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

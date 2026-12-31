@@ -4,11 +4,17 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' data:; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17191c">
 <title>Převrat</title>
 <meta name="description" content="Společenská hra se skrytými rolemi pro 5 až 10 hráčů.">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Převrat">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="stylesheet" href="./style.css">
 <script src="./vendor/peerjs.min.js" defer></script>
 <script type="module" src="./app.js"></script>
@@ -58,16 +64,16 @@
   </ul>
   <p>Dekret z nepokojů krizi nevyvolá.</p>
   <h3 id="vlada-pravidla">Režim Vláda</h3>
-  <p><b>Demokraté</b> potřebují 5 zákonů nebo vyloučit Diktátora. <b>Fašisté</b> potřebují 5 dekretů. Od 3. dekretu vyhrají i tehdy, když sněmovna schválí Diktátora jako ministra.</p>
+  <p><b>Liberálové</b> potřebují 5 zákonů nebo vyloučit Diktátora. <b>Fašisté</b> potřebují 5 dekretů. Od 3. dekretu vyhrají i tehdy, když sněmovna schválí Diktátora jako kancléře.</p>
   <ol>
-    <li><b>Předsedající</b> navrhne ministra. Poslední ministr nemůže být ministrem hned znovu (neplatí, když zbývají tři hráči).</li>
+    <li><b>Prezident</b> navrhne kancléře. Poslední kancléř nemůže být kancléřem hned znovu (neplatí, když zbývají tři hráči).</li>
     <li><b>Všichni hlasují</b> o vládě. Projde, když je pro víc než polovina hlasujících.</li>
-    <li><b>Předsedající</b> si tajně lízne čtyři návrhy, dva pošle ministrovi a dva skartuje.</li>
-    <li><b>Ministr</b> jeden návrh prosadí a druhý skartuje. Sněmovna uvidí jen ten, který začal platit.</li>
+    <li><b>Prezident</b> si tajně lízne čtyři návrhy, dva pošle kancléři a dva skartuje.</li>
+    <li><b>Kancléř</b> jeden návrh prosadí a druhý skartuje. Sněmovna uvidí jen ten, který začal platit.</li>
   </ol>
   <ul>
-    <li><b>1. dekret:</b> předsedající prověří jednoho hráče. Diktátor vypadá jako demokrat.</li>
-    <li><b>2. dekret:</b> předsedající někoho umlčí. Ten vynechá příští hlasování o vládě.</li>
+    <li><b>1. dekret:</b> prezident prověří jednoho hráče. Diktátor vypadá jako liberál.</li>
+    <li><b>2. dekret:</b> prezident někoho umlčí. Ten vynechá příští hlasování o vládě.</li>
     <li><b>3. a 4. dekret:</b> mimořádná schůze hlasuje o vyloučení.</li>
   </ul>
   <p>Po třech zamítnutých vládách v řadě začne platit jeden náhodný návrh. Pravomoc nespustí.</p>

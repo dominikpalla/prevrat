@@ -11,14 +11,14 @@ export const RULES = {
   // Co se stane, když projde n-tý dekret.
   events: { 2: 'check', 3: 'expel', 4: 'check', 5: 'expel' },
 };
-// Režim Vláda: předsedající a ministr spolu projednají čtyři návrhy, platit začne jeden.
+// Režim Vláda: prezident a kancléř spolu projednají čtyři návrhy, platit začne jeden.
 export const GOV_RULES = {
   pairSize: 1,
   lawGoal: 5,
   decreeGoal: 5,
   bagSize: 32,
   maxRejected: 3,
-  coupFrom: 3, // od tolika dekretů vyhrává Diktátor, když se stane ministrem
+  coupFrom: 3, // od tolika dekretů vyhrává Diktátor, když se stane kancléřem
   events: { 1: 'check', 2: 'censor', 3: 'expel', 4: 'expel' },
 };
 export const MODES = { vybor: RULES, vlada: GOV_RULES };
@@ -145,9 +145,9 @@ const actions = {
     requireTurn(g, pid, 'nominate');
     const gov = g.mode === 'vlada';
     need(Array.isArray(pair) && pair.length === rulesOf(g).pairSize && new Set(pair).size === pair.length,
-      gov ? 'Vyber jednoho ministra.' : 'Vyber dva různé zpravodaje.');
+      gov ? 'Vyber jednoho kancléře.' : 'Vyber dva různé zpravodaje.');
     need(pair.every((id) => id !== pid && living(g).includes(id)), 'Tuhle volbu navrhnout nejde.');
-    need(!pairBanned(g, ...pair), gov ? 'Poslední ministr nesmí být ministrem znovu hned po sobě.' : 'Stejná dvojice nesmí být ve výboru dvakrát po sobě.');
+    need(!pairBanned(g, ...pair), gov ? 'Poslední kancléř nesmí být kancléřem znovu hned po sobě.' : 'Stejná dvojice nesmí být ve výboru dvakrát po sobě.');
     g.pair = [...pair]; g.votes = {}; g.phase = 'vote';
   },
 
@@ -210,7 +210,7 @@ const actions = {
     advance(g);
   },
 
-  // Předsedající pošle ministrovi dva návrhy ze čtyř.
+  // Prezident pošle kancléři dva návrhy ze čtyř.
   sift(g, pid, { keep }) {
     requireTurn(g, pid, 'sift');
     need(Array.isArray(keep) && keep.length === 2 && keep[0] !== keep[1] && keep.every((i) => [0, 1, 2, 3].includes(i)), 'Vyber dva návrhy ze čtyř.');

@@ -9,7 +9,7 @@ Píše se rok 1933. Demokraté chtějí prosadit 7 zákonů nebo vyloučit skryt
 Zakladatel v lobby vybírá ze dvou režimů:
 
 - **Výbor:** dva zpravodajové předloží každý jeden návrh a nikdo neví, čí byl který.
-- **Vláda:** předsedající pošle ministrovi dva návrhy ze čtyř a ministr jeden prosadí. Hraje se na 5 zákonů nebo 5 dekretů. Od 3. dekretu vyhrává Diktátor, když se stane ministrem.
+- **Vláda:** prezident pošle kancléři dva návrhy ze čtyř a kancléř jeden prosadí. Hraje se na 5 zákonů nebo 5 dekretů. Od 3. dekretu vyhrává Diktátor, když se stane kancléřem.
 
 ## Zapnutí na GitHub Pages
 
@@ -27,6 +27,8 @@ Hra běží v prohlížeči zakladatele. Ostatní se k němu připojí přímo p
 - **Zakladatel zhasne mobil:** hra se všem pozastaví a po jeho návratu pokračuje. Stav se ukládá do prohlížeče, takže přežije i znovunačtení stránky, nejdéle 12 hodin.
 - **Zakladatel klepne na Odejít:** sněmovna skončí všem.
 
+Hru jde nainstalovat na plochu jako aplikaci. S boty se dá hrát i bez internetu.
+
 Omezení:
 
 - Dokud je zakladatel pryč, ostatní čekají. Nejlíp zakládá ten, kdo sedí u počítače.
@@ -43,6 +45,7 @@ Omezení:
 | `docs/hub.js` | sněmovna: lobby, místa hráčů, chat, ukládání |
 | `docs/net.js` | WebRTC spojení a obnova po výpadku |
 | `docs/app.js`, `docs/art.js`, `docs/style.css` | rozhraní |
+| `docs/sw.js`, `docs/manifest.webmanifest`, `docs/icons/` | instalace na plochu (PWA) |
 | `docs/vendor/` | knihovna PeerJS 1.5.5 (MIT) |
 | `scripts/balance.js` | simulace vyváženosti |
 

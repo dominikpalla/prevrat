@@ -11,7 +11,7 @@ function suspicion(v) {
       const bad = h.token === 'dekret';
       s[h.chair] += bad ? 0.7 : -0.5;
       s[h.pair[0]] += bad ? 0.7 : -0.5;
-      // Vláda ví víc než ostatní: předsedající zná odeslané návrhy, ministr přijaté.
+      // Vláda ví víc než ostatní: prezident zná odeslané návrhy, kancléř přijaté.
       if (sent[no]?.includes('zakon')) s[h.pair[0]] += bad ? 4 : -0.5;
       if (got[no]) s[h.chair] += got[no].includes('zakon') ? -0.3 : 1;
       return;
