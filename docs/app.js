@@ -5,7 +5,11 @@ const $ = (id) => document.getElementById(id);
 const app = $('app');
 const ROLE = { demokrat: 'Demokrat', fasista: 'Fašista', diktator: 'Diktátor' };
 const LOAD = { zakon: 'zákon', dekret: 'dekret' };
-const EVENT = { check: 'prověrka', expel: 'vyloučení' };
+const EVENT = { check: 'prověrka', expel: 'vyloučení', censor: 'umlčení' };
+const MODE = {
+  vybor: ['Výbor', 'Dva zpravodajové předloží každý jeden návrh. Nikdo neví, čí byl který.'],
+  vlada: ['Vláda', 'Předsedající a ministr spolu projednají čtyři návrhy. Od 3. dekretu vyhrává Diktátor, když se stane ministrem.'],
+};
 
 const KEEP = 12 * 3600e3; // po dvanácti hodinách se stará hra neobnovuje
 
@@ -191,6 +195,9 @@ function lobbyView() {
     h('ul', { class: 'seats' }, seats.map((s) => h('li', { class: s.online ? '' : 'offline' },
       face(s.look), h('span', {}, s.name, s.id === host ? h('small', {}, 'zakladatel') : null, s.bot ? h('small', {}, 'bot') : null),
       boss && s.id !== you ? h('button', { class: 'quiet', 'aria-label': `Odebrat: ${s.name}`, onclick: () => send({ t: 'kick', id: s.id }) }, 'Odebrat') : null))),
+    h('fieldset', { class: 'modes' }, h('legend', {}, 'Režim hry'), Object.entries(MODE).map(([id, [label, about]]) =>
+      h('button', { type: 'button', class: state.mode === id ? 'on' : '', 'aria-pressed': String(state.mode === id), disabled: !boss, 'data-key': `mode-${id}`, onclick: () => send({ t: 'mode', mode: id }) },
+        h('b', {}, label), h('span', {}, about)))),
     boss
       ? h('div', { class: 'row' },
         h('button', { disabled: seats.length >= max, 'data-key': 'bot', onclick: () => send({ t: 'addBot' }) }, 'Přidat bota'),
@@ -231,11 +238,14 @@ function track(label, kind, have, goal, events) {
 function selectable(g, id) {
   const p = g.players.find((x) => x.id === id);
   if (!g.pending.includes(state.you) || !p.alive || id === state.you) return false;
-  return ['nominate', 'check', 'expel'].includes(g.phase);
+  if (g.phase === 'nominate' && g.mode === 'vlada' && lastMinister(g, id)) return false;
+  return ['nominate', 'check', 'expel', 'censor'].includes(g.phase);
 }
 
+const lastMinister = (g, id) => !!g.lastPair?.includes(id) && g.players.filter((p) => p.alive).length > 3;
+
 function toggle(g, id) {
-  const max = g.phase === 'nominate' ? 2 : 1;
+  const max = g.phase === 'nominate' ? g.rules.pairSize : g.phase === 'sift' ? 2 : 1;
   picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(-max);
   render();
 }
@@ -246,7 +256,9 @@ function playerCard(g, p) {
   const verdict = g.me.checked[p.id];
   const tags = [
     g.chair === p.id && g.phase !== 'over' && ['předsedá', 'chair'],
-    g.pair?.includes(p.id) && g.phase !== 'over' && ['zpravodaj', 'work'],
+    g.pair?.includes(p.id) && g.phase !== 'over' && [g.mode === 'vlada' ? 'ministr' : 'zpravodaj', 'work'],
+    g.mode === 'vlada' && g.phase === 'nominate' && p.alive && lastMinister(g, p.id) && ['minulý ministr', ''],
+    g.censored === p.id && g.phase !== 'over' && ['nehlasuje', ''],
     p.role && [ROLE[p.role], p.role === 'demokrat' ? 'good' : 'bad'],
     !p.role && p.team && [`mimo hru: ${ROLE[p.team].toLowerCase()}`, p.team === 'demokrat' ? 'good' : 'bad'],
     showRole && known && [ROLE[known.role], 'bad'],
@@ -269,9 +281,18 @@ function playerCard(g, p) {
 function actionPanel(g) {
   const mine = g.pending.includes(state.you);
   const chair = nameOf(g.chair);
+  const gov = g.mode === 'vlada';
+  const coup = gov && g.decrees >= g.rules.coupFrom;
   let title, text, controls = [];
   switch (g.phase) {
     case 'nominate': {
+      if (gov) {
+        title = mine ? 'Předsedáš. Vyber ministra' : `Předsedá ${chair}`;
+        text = mine ? 'Klepni na hráče, se kterým chceš vládnout.' : 'Vybírá ministra.';
+        if (coup) text += ' Pozor: jestli je to Diktátor a vláda projde, republika končí.';
+        if (mine) controls = [h('button', { class: 'primary', disabled: picked.length !== 1, 'data-key': 'go', onclick: () => play('nominate', { pair: picked }) }, 'Navrhnout vládu')];
+        break;
+      }
       title = mine ? 'Předsedáš. Vyber dva zpravodaje' : `Předsedá ${chair}`;
       text = mine ? 'Klepni na dva hráče a navrhni výbor.' : 'Vybírá dvojici do výboru.';
       const banned = picked.length === 2 && g.lastPair && g.players.filter((p) => p.alive).length > 3 && picked.every((id) => g.lastPair.includes(id));
@@ -280,8 +301,9 @@ function actionPanel(g) {
       break;
     }
     case 'vote':
-      title = `Výbor: ${names(g.pair)}. Souhlasíš?`;
-      text = mine ? `Navrhuje ${chair}. Hlasy se ukážou, až odhlasují všichni.` : `Čeká se na hlasy: ${g.pending.length}.`;
+      title = gov ? `Vláda: předsedá ${chair}, ministr ${names(g.pair)}. Souhlasíš?` : `Výbor: ${names(g.pair)}. Souhlasíš?`;
+      text = mine ? `${gov ? '' : `Navrhuje ${chair}. `}Hlasy se ukážou, až odhlasují všichni.` : g.censored === state.you ? 'Umlčeli tě, o téhle vládě nehlasuješ.' : `Čeká se na hlasy: ${g.pending.length}.`;
+      if (coup) text += ' Jestli je ministrem Diktátor, schválením vyhraje.';
       if (mine) {
         controls = [h('button', { class: 'primary', 'data-key': 'yes', onclick: () => play('vote', { yes: true }) }, 'Pro'),
           h('button', { 'data-key': 'no', onclick: () => play('vote', { yes: false }) }, 'Proti')];
@@ -291,6 +313,24 @@ function actionPanel(g) {
       title = mine ? 'Co předložíš sněmovně?' : `Ve výboru: ${names(g.pair)}`;
       text = mine ? 'Vyber jeden návrh. Druhý skartuješ a nikdo ho neuvidí.' : 'Zpravodajové vybírají návrhy.';
       if (mine) controls = g.me.hand.map((t, i) => h('button', { class: `load ${t}`, 'data-key': `load${i}`, onclick: () => play('deliver', { index: i }) }, paper(t, true), LOAD[t]));
+      break;
+    case 'sift':
+      title = mine ? `Které dva návrhy dostane ${names(g.pair)}?` : `${chair} vybírá návrhy`;
+      text = mine ? 'Vyber dva ze čtyř. Zbylé dva skartuješ a nikdo je neuvidí.' : 'Předsedající pošle ministrovi dva návrhy ze čtyř.';
+      if (mine) {
+        controls = [...g.me.hand.map((t, i) => h('button', { class: `load ${t}${picked.includes(i) ? ' picked' : ''}`, 'aria-pressed': String(picked.includes(i)), 'data-key': `load${i}`, onclick: () => toggle(g, i) }, paper(t, true), LOAD[t])),
+          h('button', { class: 'primary wide', disabled: picked.length !== 2, 'data-key': 'go', onclick: () => play('sift', { keep: picked }) }, 'Poslat ministrovi')];
+      }
+      break;
+    case 'enact':
+      title = mine ? 'Který návrh začne platit?' : `Rozhoduje ${names(g.pair)}`;
+      text = mine ? `Tyhle dva ti předává ${chair}. Jeden začne platit, druhý skartuješ.` : 'Ministr vybírá ze dvou návrhů.';
+      if (mine) controls = g.me.hand.map((t, i) => h('button', { class: `load ${t}`, 'data-key': `load${i}`, onclick: () => play('enact', { index: i }) }, paper(t, true), LOAD[t]));
+      break;
+    case 'censor':
+      title = mine ? 'Koho umlčíš?' : `${chair} umlčuje`;
+      text = 'Umlčený hráč vynechá příští hlasování o vládě.';
+      if (mine) controls = [h('button', { class: 'primary', disabled: !picked.length, 'data-key': 'go', onclick: () => play('censor', { target: picked[0] }) }, 'Umlčet')];
       break;
     case 'check':
       title = mine ? 'Koho prověříš?' : `Prověřuje ${chair}`;
@@ -307,7 +347,7 @@ function actionPanel(g) {
       break;
     default:
       title = g.winner === 'demokrat' ? 'Republika přežila' : 'Převrat se podařil';
-      text = { laws: 'Demokraté prosadili sedm zákonů.', decrees: 'Sedm dekretů stačilo. Vyhráli fašisté.', expelled: 'Demokraté odhalili a vyloučili Diktátora.' }[g.reason];
+      text = { laws: `Demokraté prosadili dost zákonů: ${g.laws}.`, decrees: `Dekrety rozhodly: ${g.decrees}. Vyhráli fašisté.`, coup: `Diktátor se stal ministrem: ${g.pair ? names(g.pair) : ''}. Vyhráli fašisté.`, expelled: 'Demokraté odhalili a vyloučili Diktátora.' }[g.reason];
       controls = state.you === state.host
         ? [h('button', { class: 'primary', onclick: () => send({ t: 'start' }) }, 'Hrát znovu'), h('button', { onclick: () => send({ t: 'lobby' }) }, 'Zpět do lobby')]
         : [h('p', { class: 'muted' }, 'Další hru spustí zakladatel.')];
@@ -324,7 +364,11 @@ function rolePanel(g) {
   if (me.knows.length) lines.push(`S tebou v tom jsou: ${me.knows.map((k) => `${nameOf(k.id)} (${ROLE[k.role].toLowerCase()})`).join(', ')}.`);
   else if (me.role === 'diktator') lines.push('Svoje fašisty neznáš, ale oni znají tebe.');
   for (const [id, t] of Object.entries(me.checked)) lines.push(`${nameOf(id)}: prověrka ukázala, že ${t === 'demokrat' ? 'jde o demokrata nebo Diktátora' : 'jde o fašistu'}.`);
-  me.drafts.forEach((t, i) => lines.push(`${i + 1}. výbor: na výběr ${t.hand.map((x) => LOAD[x]).join(' a ')}, předloženo: ${LOAD[t.delivered]}.`));
+  if (g.mode === 'vlada' && !good) lines.push(`Od ${g.rules.coupFrom}. dekretu vyhrajete i tím, že se Diktátor stane ministrem.`);
+  const list = (hand) => hand.map((x) => LOAD[x]).join(', ');
+  me.drafts.forEach((t, i) => lines.push(t.passed
+    ? `${i + 1}. úkol, předsedající: na stole ${list(t.hand)}. Posláno: ${list(t.passed)}.`
+    : `${i + 1}. úkol, ${g.mode === 'vlada' ? 'ministr' : 'zpravodaj'}: na výběr ${list(t.hand)}. Předloženo: ${LOAD[t.delivered]}.`));
   return h('section', { class: 'role' },
     h('button', { 'aria-expanded': String(showRole), 'data-key': 'role', onclick: () => { showRole = !showRole; render(); } },
       showRole ? 'Skrýt moji roli' : 'Ukázat moji roli'),
@@ -345,7 +389,9 @@ function logPanel(g) {
 function logLine(e) {
   const voters = (votes, val) => Object.keys(votes).filter((id) => votes[id] === val).map(nameOf).join(', ') || 'nikdo';
   switch (e.type) {
-    case 'vote': return [h('b', {}, e.passed ? 'Schváleno' : 'Zamítnuto'), `: ${names(e.pair)}. Navrhuje ${nameOf(e.chair)}. Pro: ${voters(e.votes, true)}. Proti: ${voters(e.votes, false)}.`];
+    case 'vote': return [h('b', {}, e.passed ? 'Schváleno' : 'Zamítnuto'), `: ${names(e.pair)}. Navrhuje ${nameOf(e.chair)}. Pro: ${voters(e.votes, true)}. Proti: ${voters(e.votes, false)}.${e.muted ? ` Nehlasuje: ${nameOf(e.muted)}.` : ''}${e.cleared ? ` Ministr ${names(e.pair)} není Diktátor.` : ''}`];
+    case 'law': return [h('b', {}, e.token === 'zakon' ? 'Nový zákon' : 'Nový dekret'), `: předsedá ${nameOf(e.chair)}, ministr ${names(e.pair)}.`];
+    case 'censor': return [h('b', {}, 'Umlčení'), `: ${nameOf(e.chair)} umlčuje: ${nameOf(e.target)}.`];
     case 'report': return [h('b', {}, ['Dva zákony', 'Zákon a dekret', 'Dva dekrety'][e.decrees]), `: ${names(e.pair)}.`];
     case 'riot': return [h('b', {}, 'Nepokoje'), `: bez hlasování platí ${LOAD[e.token]}.`];
     case 'check': return [h('b', {}, 'Prověrka'), `: ${nameOf(e.chair)} prověřuje: ${nameOf(e.target)}.`];

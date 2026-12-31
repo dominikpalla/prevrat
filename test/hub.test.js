@@ -92,3 +92,19 @@ test('nesmyslné zprávy sněmovnu neshodí', (t) => {
   assert.match(x.inbox.at(-1).text, /Pomaleji/);
   assert.equal(a.say({ t: 'addBot' }).seats.length, 2);
 });
+
+test('režim volí jen zakladatel a přežije uložení', (t) => {
+  const first = room(t, { botDelay: 1e6 });
+  const a = first.client(true); const b = first.client();
+  a.say({ t: 'join', name: 'A' }); b.say({ t: 'join', name: 'B' });
+  assert.match(b.say({ t: 'mode', mode: 'vlada' }).text, /zakladatel/);
+  assert.match(a.say({ t: 'mode', mode: 'constructor' }).text, /Neznámý/);
+  a.say({ t: 'mode', mode: 'vlada' });
+  fill(a, 5); a.say({ t: 'start' });
+  assert.equal(b.state.game.mode, 'vlada');
+  const second = room(t, { botDelay: 1e6, saved: first.saved() });
+  const a2 = second.client(true);
+  a2.say({ t: 'join', token: a.token });
+  assert.equal(a2.state.mode, 'vlada');
+  assert.deepEqual(a2.state.game, a.state.game);
+});

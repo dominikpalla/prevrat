@@ -37,12 +37,13 @@
 <dialog id="rules">
   <h2 tabindex="-1" autofocus>Pravidla</h2>
   <p>Píše se rok 1933 a republika se kymácí. Ve sněmovně sedí <b>demokraté</b> a mezi nimi skrytí <b>fašisté</b>. Jeden z nich je <b>Diktátor</b>. Demokraté netuší, kdo je kdo.</p>
-  <h3>Kdo vyhrává</h3>
+  <p>Hra má dva režimy, zakladatel vybírá v lobby. Nejdřív je popsaný <b>Výbor</b>, <a href="#vlada-pravidla">Vláda</a> je níž.</p>
+  <h3>Režim Výbor: kdo vyhrává</h3>
   <ul>
     <li><b>Demokraté</b>, když prosadí 7 zákonů, nebo když vyloučí Diktátora.</li>
     <li><b>Fašisté</b> včetně Diktátora, když projde 7 dekretů. Padnou-li oba cíle v jednom výboru, vyhrávají fašisté.</li>
   </ul>
-  <h3>Průběh kola</h3>
+  <h3>Režim Výbor: průběh kola</h3>
   <ol>
     <li><b>Předsedající</b> navrhne výbor: dva zpravodaje. Sebe navrhnout nesmí. Stejná dvojice nesmí být ve výboru dvakrát po sobě (neplatí, když zbývají tři hráči).</li>
     <li><b>Všichni hlasují.</b> Výbor projde, když je pro víc než polovina. Hlasy se pak ukážou.</li>
@@ -50,13 +51,27 @@
     <li>Předsednictví přechází na dalšího hráče.</li>
   </ol>
   <p>Po třech zamítnutých výborech v řadě vypuknou <b>nepokoje</b> a jeden náhodný návrh začne platit bez hlasování.</p>
-  <h3>Dekrety vyvolávají krizi</h3>
+  <h3>Režim Výbor: dekrety vyvolávají krizi</h3>
   <ul>
     <li><b>2. a 4. dekret:</b> předsedající prověří jednoho hráče a uvidí jeho stranu. Diktátor má falešné papíry, takže vypadá jako demokrat.</li>
     <li><b>3. a 5. dekret:</b> mimořádná schůze. Všichni hlasují, koho vyloučit. Vypadne hráč s nejvíc hlasy. Při rovnosti nikdo.</li>
   </ul>
   <p>Dekret z nepokojů krizi nevyvolá.</p>
-  <h3>Kdo o kom ví</h3>
+  <h3 id="vlada-pravidla">Režim Vláda</h3>
+  <p><b>Demokraté</b> potřebují 5 zákonů nebo vyloučit Diktátora. <b>Fašisté</b> potřebují 5 dekretů. Od 3. dekretu vyhrají i tehdy, když sněmovna schválí Diktátora jako ministra.</p>
+  <ol>
+    <li><b>Předsedající</b> navrhne ministra. Poslední ministr nemůže být ministrem hned znovu (neplatí, když zbývají tři hráči).</li>
+    <li><b>Všichni hlasují</b> o vládě. Projde, když je pro víc než polovina hlasujících.</li>
+    <li><b>Předsedající</b> si tajně lízne čtyři návrhy, dva pošle ministrovi a dva skartuje.</li>
+    <li><b>Ministr</b> jeden návrh prosadí a druhý skartuje. Sněmovna uvidí jen ten, který začal platit.</li>
+  </ol>
+  <ul>
+    <li><b>1. dekret:</b> předsedající prověří jednoho hráče. Diktátor vypadá jako demokrat.</li>
+    <li><b>2. dekret:</b> předsedající někoho umlčí. Ten vynechá příští hlasování o vládě.</li>
+    <li><b>3. a 4. dekret:</b> mimořádná schůze hlasuje o vyloučení.</li>
+  </ul>
+  <p>Po třech zamítnutých vládách v řadě začne platit jeden náhodný návrh. Pravomoc nespustí.</p>
+  <h3>Kdo o kom ví (oba režimy)</h3>
   <p>Fašisté se znají a vědí, kdo je Diktátor. On je zná jen ve hře pěti a šesti hráčů.</p>
   <table>
     <tr><th>Hráčů</th><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td></tr>

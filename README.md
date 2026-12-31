@@ -6,6 +6,11 @@ Online společenská hra se skrytými rolemi pro 5 až 10 hráčů. Hraje se v p
 
 Píše se rok 1933. Demokraté chtějí prosadit 7 zákonů nebo vyloučit skrytého Diktátora. Fašisté chtějí prosadit 7 dekretů. Úplná pravidla jsou ve hře pod tlačítkem Pravidla.
 
+Zakladatel v lobby vybírá ze dvou režimů:
+
+- **Výbor:** dva zpravodajové předloží každý jeden návrh a nikdo neví, čí byl který.
+- **Vláda:** předsedající pošle ministrovi dva návrhy ze čtyř a ministr jeden prosadí. Hraje se na 5 zákonů nebo 5 dekretů. Od 3. dekretu vyhrává Diktátor, když se stane ministrem.
+
 ## Zapnutí na GitHub Pages
 
 1. V repozitáři otevři Settings, Pages.
@@ -41,7 +46,7 @@ Omezení:
 | `docs/vendor/` | knihovna PeerJS 1.5.5 (MIT) |
 | `scripts/balance.js` | simulace vyváženosti |
 
-Nic se nesestavuje ani neinstaluje. Místně hru spustíš přes `python3 -m http.server -d docs` a otevřeš <http://localhost:8000>. Testy spustí `npm test` (Node.js 20 nebo novější), simulaci `npm run balance`.
+Nic se nesestavuje ani neinstaluje. Místně hru spustíš přes `python3 -m http.server -d docs` a otevřeš <http://localhost:8000>. Testy spustí `npm test` (Node.js 20 nebo novější), simulaci `npm run balance` (druhý režim: `npm run balance 2000 vlada`).
 
 ## Licence
 

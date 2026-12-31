@@ -1,6 +1,6 @@
 // Sněmovna: lobby, místa hráčů, chat a rozehraná hra. Běží v prohlížeči zakladatele.
 // Neví nic o síti: každý klient je jen dvojice funkcí send a close.
-import { createGame, act, pending, viewFor, revive, RuleError, MIN, MAX } from './engine.js';
+import { createGame, act, pending, viewFor, revive, RuleError, MIN, MAX, MODES } from './engine.js';
 import { decide } from './bots.js';
 
 const BOT_NAMES = ['Hedvika', 'Bohumil', 'Klotylda', 'Ctibor', 'Žofie', 'Oldřich', 'Leopolda', 'Evžen', 'Amálie'];
@@ -11,20 +11,20 @@ const clean = (raw, max) => String(raw ?? '').normalize('NFC').replace(/[\p{C}\s
 
 export function createHub({ code, saved = null, onSave = () => {}, botDelay = 1400 }) {
   const room = saved
-    ? { code, host: saved.host, chat: saved.chat, seats: saved.seats.map((s) => ({ ...s, client: null })), game: saved.game && revive(saved.game) }
-    : { code, host: null, chat: [], seats: [], game: null };
+    ? { code, host: saved.host, chat: saved.chat, mode: saved.mode ?? 'vybor', seats: saved.seats.map((s) => ({ ...s, client: null })), game: saved.game && revive(saved.game) }
+    : { code, host: null, mode: 'vybor', chat: [], seats: [], game: null };
   let botTimer;
   let closed = false;
 
   const snapshot = () => ({
-    host: room.host, chat: room.chat, game: room.game,
+    host: room.host, mode: room.mode, chat: room.chat, game: room.game,
     seats: room.seats.map(({ id, token, name, bot }) => ({ id, token, name, bot })),
   });
   const send = (client, msg) => client.send(JSON.stringify(msg));
 
   function viewOf(seat) {
     return {
-      code, host: room.host, you: seat.id, min: MIN, max: MAX, chat: room.chat,
+      code, host: room.host, mode: room.mode, you: seat.id, min: MIN, max: MAX, chat: room.chat,
       seats: room.seats.map((s, i) => ({ id: s.id, name: s.name, bot: s.bot, online: s.bot || !!s.client, look: i })),
       game: room.game ? viewFor(room.game, seat.id) : null,
     };
@@ -103,10 +103,17 @@ export function createHub({ code, saved = null, onSave = () => {}, botDelay = 14
       }
       update();
     },
+    mode(client, m) {
+      hostOnly(client);
+      if (room.game) fail('Režim jde změnit jen v lobby.');
+      if (!Object.hasOwn(MODES, m.mode)) fail('Neznámý režim.');
+      room.mode = m.mode;
+      update();
+    },
     start(client) {
       hostOnly(client);
       if (room.game && room.game.phase !== 'over') fail('Hra už běží.');
-      room.game = createGame(room.seats.map(({ id, name }) => ({ id, name })));
+      room.game = createGame(room.seats.map(({ id, name }) => ({ id, name })), undefined, room.mode);
       update();
     },
     lobby(client) {

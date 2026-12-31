@@ -120,3 +120,10 @@ dialog h3 { margin: 18px 0 6px; } dialog p { margin: 8px 0; }
 dialog ul { list-style: disc; padding-left: 20px; } dialog ol { list-style: decimal; padding-left: 20px; }
 dialog table { border-collapse: collapse; margin: 8px 0 16px; }
 dialog th, dialog td { padding: 4px 12px 4px 0; text-align: left; }
+.modes { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.modes legend { font: 700 1.25rem var(--head); padding: 0; margin-bottom: 8px; }
+.modes button { display: grid; gap: 2px; text-align: left; font-weight: 400; background: var(--card); border-color: var(--line); opacity: 1; }
+.modes button.on { border-color: var(--ink); box-shadow: inset 6px 0 0 var(--accent); padding-left: 20px; }
+.modes span { font-size: .875rem; color: var(--muted); }
+.load.picked { background: var(--accent); }
+.wide { flex-basis: 100%; }
